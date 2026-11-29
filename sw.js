@@ -1,6 +1,7 @@
-// cargaran-path-to-omaha-v1 — app-shell service worker.
+// cargaran-path-to-omaha-v2 — app-shell service worker.
 // Cache-first for the shell; network-first (cache fallback) for ESPN API GETs.
-const CACHE = 'cargaran-path-to-omaha-v1';
+// sports-search-fix-v1
+const CACHE = 'cargaran-path-to-omaha-v2';
 const SHELL = ['./', './index.html', './data.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', (event) => {

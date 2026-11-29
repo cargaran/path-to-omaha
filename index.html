@@ -62,6 +62,7 @@
   .teamlist li{margin:0}
   .team-row{display:flex;width:100%;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;text-align:left;color:var(--text)}
   .team-row.selected{outline:2px solid var(--accent)}
+  .team-row.flash{outline:3px solid var(--accent);outline-offset:2px}
   .avatar{width:36px;height:36px;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);color:var(--dim);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
   .avatar.lg{width:64px;height:64px;font-size:21px}
   .avatar.sm{width:28px;height:28px;font-size:10px}
@@ -142,6 +143,10 @@
     <div class="row">
       <input id="search" type="search" aria-label="Search teams" placeholder="Search teams…" />
       <select id="confFilter" aria-label="Filter by conference"><option value="">All conferences</option></select>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button type="button" class="btn primary" id="searchBtn">Search</button>
+      <button type="button" class="btn" id="clearBtn" style="display:none">Clear</button>
     </div>
   </section>
 
@@ -298,13 +303,32 @@
       + star
       + '</div></li>';
   }
-  function filteredTeams(){
+  /* sports-search-fix-v1: one match routine shared by typing, Search button, Enter, and the conference dropdown. */
+  function matchesNow(){
     var q = search.trim().toLowerCase();
     return (DATA.teams || []).filter(function(t){
       if (confFilter && t.conference !== confFilter) return false;
       if (q && !(t.name.toLowerCase().indexOf(q) >= 0 || (t.fullName||"").toLowerCase().indexOf(q) >= 0 || (t.abbreviation||"").toLowerCase() === q)) return false;
       return true;
     });
+  }
+  function filteredTeams(){ return matchesNow(); }
+  function applySearch(jump){
+    renderListsOnly();
+    if (!jump) return;
+    var q = search.trim().toLowerCase();
+    var matches = matchesNow();
+    var pick = null;
+    if (q) { for (var i = 0; i < matches.length; i++) { if (matches[i].name.toLowerCase() === q || (matches[i].fullName||"").toLowerCase() === q || (matches[i].abbreviation||"").toLowerCase() === q) { pick = matches[i]; break; } } }
+    if (!pick && matches.length === 1) pick = matches[0];
+    if (!pick) return;
+    var rows = document.querySelectorAll('[data-slug="' + pick.wnSlug + '"]');
+    var row = rows && rows.length ? rows[0] : null;
+    if (row) {
+      if (row.scrollIntoView) row.scrollIntoView({ behavior:"smooth", block:"center" });
+      if (row.classList) row.classList.add("flash");
+      setTimeout(function(){ if (row.classList) row.classList.remove("flash"); }, 2000);
+    }
   }
   function asOfText(){
     if (!DATA.asOf) return "";
@@ -505,9 +529,19 @@
     var fol = e.target && e.target.closest ? e.target.closest("[data-follow]") : null;
     if (fol) toggleFollow(fol.getAttribute("data-follow"));
   });
-  document.getElementById("search").addEventListener("input", function(e){ search = e.target.value; renderListsOnly(); });
-  document.getElementById("confFilter").addEventListener("change", function(e){ confFilter = e.target.value; renderListsOnly(); });
+  document.getElementById("search").addEventListener("input", function(e){ search = e.target.value; applySearch(false); });
+  document.getElementById("search").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); applySearch(true); } });
+  document.getElementById("confFilter").addEventListener("change", function(e){ confFilter = e.target.value; applySearch(false); });
+  document.getElementById("searchBtn").addEventListener("click", function(){ applySearch(true); });
+  document.getElementById("clearBtn").addEventListener("click", function(){
+    search = ""; confFilter = "";
+    var si = document.getElementById("search"); if (si) si.value = "";
+    var cf = document.getElementById("confFilter"); if (cf) cf.value = "";
+    applySearch(false);
+  });
   function renderListsOnly(){
+    var cb = document.getElementById("clearBtn");
+    if (cb) cb.style.display = (search || confFilter) ? "" : "none";
     var list = filteredTeams();
     document.getElementById("teamList").innerHTML = list.map(function(t){ return teamRow(t); }).join("");
     document.getElementById("listNote").textContent = list.length === (DATA.teams||[]).length
