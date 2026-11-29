@@ -66,6 +66,14 @@
   .avatar{width:36px;height:36px;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);color:var(--dim);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
   .avatar.lg{width:64px;height:64px;font-size:21px}
   .avatar.sm{width:28px;height:28px;font-size:10px}
+  /* team-logos-v1: .teamlogo component (style guide §6.10) */
+  .teamlogo{position:relative;display:inline-flex;width:24px;height:24px;border-radius:6px;background:#fff;border:1px solid var(--border);overflow:hidden;align-items:center;justify-content:center;flex-shrink:0;vertical-align:-6px}
+  .teamlogo .tl-ini{font-size:9px;font-weight:800;letter-spacing:.02em;color:#5B6B82}
+  .teamlogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:1px;background:#fff}
+  .teamlogo.sm{width:20px;height:20px;vertical-align:-5px}
+  .teamlogo.sm .tl-ini{font-size:8.5px}
+  .teamlogo.lg{width:36px;height:36px;vertical-align:0}
+  .teamlogo.lg .tl-ini{font-size:12px}
   .tmain{min-width:0;flex:1}
   .tname{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tname .poll{margin-left:6px;font-size:12px;font-weight:900;color:var(--accent)}
@@ -289,12 +297,26 @@
     var m = ZONE_META[zone] || ZONE_META.out;
     return '<span class="zone" style="background:'+m.color+'" title="'+esc(m.blurb)+'">'+esc(m.label)+'</span>';
   }
+  /* team-logos-v1: hotlinked ESPN logo with initials-chip fallback (§6.10).
+     logoId is the canonical NCAA logo id (see data.js header); the snapshot
+     map covers rows merged/cached before logoId existed. */
+  var LOGO_BASE = "https://a.espncdn.com/i/teamlogos/ncaa/500/";
+  var SNAP_LOGO = {};
+  ((window.CARGARAN_SNAPSHOT && window.CARGARAN_SNAPSHOT.teams) || []).forEach(function(t){ if (t.espnId && t.logoId) SNAP_LOGO[String(t.espnId)] = t.logoId; });
+  function logoIdOf(t){ return t.logoId || (t.espnId ? SNAP_LOGO[String(t.espnId)] : null) || null; }
+  function teamLogoHTML(t, cls){
+    var id = logoIdOf(t);
+    var ini = (t.abbreviation && t.abbreviation.length <= 4) ? t.abbreviation : initials(t.name);
+    var h = '<span class="teamlogo '+(cls || "")+'" aria-hidden="true"><span class="tl-ini">'+esc(ini)+'</span>';
+    if (id) h += '<img src="'+LOGO_BASE+id+'.png" alt="" loading="lazy" onerror="this.remove()">';
+    return h + '</span>';
+  }
   function teamRow(t, opts){
     opts = opts || {};
     var sel = selectedSlug === t.wnSlug ? " selected" : "";
     var star = '<button type="button" class="star'+(isFollowed(t.wnSlug) ? " on" : "")+'" data-follow="'+esc(t.wnSlug)+'" aria-label="Follow '+esc(t.name)+'">'+(isFollowed(t.wnSlug) ? "★" : "☆")+'</button>';
     return '<li><div class="team-row'+sel+'" data-slug="'+esc(t.wnSlug)+'">'
-      + '<span class="avatar'+(opts.sm ? " sm" : "")+'" aria-hidden="true">'+esc(initials(t.name))+'</span>'
+      + teamLogoHTML(t)
       + '<button type="button" data-pick="'+esc(t.wnSlug)+'" style="all:unset;cursor:pointer;min-width:0;flex:1;text-align:left" aria-label="View '+esc(t.fullName || t.name)+' postseason paths">'
       +   '<span class="tname">'+esc(t.name)+(t.pollRank != null ? '<span class="poll">#'+t.pollRank+'</span>' : '')+'</span>'
       +   '<span class="tsub">'+esc(confShort(t.conference))+' · '+record(t.wins,t.losses,t.ties)+(t.rpiRank != null ? ' · RPI No. '+t.rpiRank : '')+'</span>'
@@ -406,7 +428,7 @@
     var ladder = [["Conference tournament","Win it, or earn one of the at-large bids"],["Regional","16 sites · 4 teams · double-elimination · top 16 seeds host"],["Super Regional","Best of three · hosted by the higher seed"],["College World Series","Omaha · two brackets of four · double-elimination"],["Finals","Best of three for the national championship"]];
     box.innerHTML =
       '<section aria-label="'+esc(team.name)+' postseason paths" style="margin-top:30px">'
-      + '<div style="display:flex;gap:14px;align-items:flex-start"><span class="avatar lg" aria-hidden="true">'+esc(initials(team.name))+'</span>'
+      + '<div style="display:flex;gap:14px;align-items:flex-start">'+teamLogoHTML(team, "lg")
       + '<div style="min-width:0"><h2 style="margin:0;font-size:26px;font-weight:900;line-height:1.1">'+esc(team.fullName || team.name)+'</h2>'
       + '<p style="margin:3px 0 0;font-size:13.5px;color:var(--dim)">'+esc(team.conference)+(team.confRank != null ? ' · No. '+team.confRank+' in the standings' : '')+'</p>'
       + '<div style="margin-top:8px;display:flex;gap:8px;align-items:center">'+zoneBadge(team.zone)
@@ -429,7 +451,7 @@
       + (confTeams.length > 1 ?
           '<h3 class="sub">'+esc(confShort(team.conference))+' standings</h3><div class="stand-wrap"><table class="standings"><thead><tr><th>#</th><th>Team</th><th class="r">Conf</th><th class="r">Overall</th><th class="r">RPI</th></tr></thead><tbody>'
           + confTeams.map(function(t){
-              return '<tr'+(t.wnSlug === team.wnSlug ? ' class="me"' : '')+'><td>'+(t.confRank != null ? t.confRank : "—")+'</td><td><button type="button" data-pick="'+esc(t.wnSlug)+'">'+esc(t.name)+'</button></td><td class="r">'+record(t.confWins,t.confLosses,t.confTies)+'</td><td class="r">'+record(t.wins,t.losses,t.ties)+'</td><td class="r">'+(t.rpiRank != null ? t.rpiRank : "—")+'</td></tr>';
+              return '<tr'+(t.wnSlug === team.wnSlug ? ' class="me"' : '')+'><td>'+(t.confRank != null ? t.confRank : "—")+'</td><td><button type="button" data-pick="'+esc(t.wnSlug)+'">'+teamLogoHTML(t, "sm")+' '+esc(t.name)+'</button></td><td class="r">'+record(t.confWins,t.confLosses,t.confTies)+'</td><td class="r">'+record(t.wins,t.losses,t.ties)+'</td><td class="r">'+(t.rpiRank != null ? t.rpiRank : "—")+'</td></tr>';
             }).join("")
           + '</tbody></table></div>' : '')
       + '</section>';
@@ -457,7 +479,7 @@
     document.getElementById("top25List").innerHTML = top.map(function(t, i){
       return '<li><div class="team-row'+(selectedSlug === t.wnSlug ? " selected" : "")+'" data-slug="'+esc(t.wnSlug)+'">'
         + '<span class="rpi-n" style="width:26px;text-align:center;color:var(--accent)">'+(t.pollRank != null ? t.pollRank : i+1)+'</span>'
-        + '<span class="avatar sm" aria-hidden="true">'+esc(initials(t.name))+'</span>'
+        + teamLogoHTML(t)
         + '<button type="button" data-pick="'+esc(t.wnSlug)+'" style="all:unset;cursor:pointer;min-width:0;flex:1;text-align:left" aria-label="View '+esc(t.fullName || t.name)+' postseason paths">'
         + '<span class="tname">'+esc(t.name)+'</span>'
         + '<span class="tsub">'+esc(confShort(t.conference))+' · '+record(t.wins,t.losses,t.ties)+' · RPI '+(t.rpiRank != null ? t.rpiRank : "—")+'</span></button>'
